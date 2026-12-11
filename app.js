@@ -536,8 +536,8 @@ function initHGraphFilter() {
 // hgraph: lanes with data-popup-image open a card (teaser + the lane text) over their own position.
 // Click to open; click the same item or anywhere else to close; click another item to switch.
 function initHGraphPopups() {
-  document.querySelectorAll(".hgraph").forEach((graph) => {
-    const triggers = Array.from(graph.querySelectorAll(".hgraph-node.has-popup > .hgraph-term"));
+  document.querySelectorAll(".hgraph, .roadmap").forEach((graph) => {
+    const triggers = Array.from(graph.querySelectorAll(".hgraph-node.has-popup > .hgraph-term, .roadmap-detail[data-popup-image]"));
     if (!triggers.length) return;
 
     const card = document.createElement("div");
@@ -554,12 +554,15 @@ function initHGraphPopups() {
     const close = () => {
       card.classList.remove("is-open");
       active?.closest(".hgraph-node")?.classList.remove("is-open");
+      active?.setAttribute("aria-expanded", "false");
       active = null;
     };
     const open = (term) => {
       close();
       img.src = term.dataset.popupImage;
-      text.innerHTML = term.popupHTML || term.innerHTML.trim();
+      const caption = term.nextElementSibling;
+      const captionHTML = caption?.matches("template") ? caption.innerHTML : "";
+      text.innerHTML = captionHTML || term.popupHTML || term.innerHTML.trim();
       const r = term.getBoundingClientRect();
       const width = Math.min(500, document.documentElement.clientWidth - 32);
       const left = Math.min(r.left, document.documentElement.clientWidth - width - 16);
@@ -567,16 +570,24 @@ function initHGraphPopups() {
       card.style.left = `${left + window.scrollX}px`;
       card.style.top = `${r.top + window.scrollY}px`;
       card.classList.add("is-open");
-      term.closest(".hgraph-node").classList.add("is-open");
+      term.setAttribute("aria-expanded", "true");
+      term.closest(".hgraph-node")?.classList.add("is-open");
       active = term;
     };
 
-    triggers.forEach((term) =>
+    triggers.forEach((term) => {
       term.addEventListener("click", () => {
         if (active === term) close();
         else open(term);
-      })
-    );
+      });
+      if (term.matches(".roadmap-detail[role='button']")) {
+        term.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          if (!event.repeat) term.click();
+        });
+      }
+    });
     document.addEventListener("click", (e) => {
       if (active && !triggers.some((t) => t.contains(e.target))) close();
     });
@@ -755,5 +766,68 @@ onReady(() => {
   // 窗口尺寸变化重排
   window.addEventListener("resize", () => {
     requestAnimationFrame(layoutGalleryMasonry);
+  });
+});
+
+onReady(() => {
+  const roadmap = document.querySelector(".roadmap");
+  if (!roadmap) return;
+
+  const cards = Array.from(roadmap.querySelectorAll(".roadmap-card"));
+  const track = roadmap.querySelector(".roadmap-track");
+  const milestones = cards.map((card, index) => {
+    const milestone = document.createElement("div");
+    milestone.className = "roadmap-milestone";
+    milestone.innerHTML = '<h3><span class="hgraph-year"></span></h3><div class="roadmap-axis" aria-hidden="true"><span class="hgraph-dot"></span></div>';
+    milestone.querySelector("h3").prepend(card.getAttribute("aria-label"));
+    milestone.querySelector(".hgraph-year").textContent = card.dataset.year || "";
+    milestone.inert = card.inert = index !== 0;
+    card.classList.toggle("is-active", index === 0);
+    track.append(milestone);
+    return milestone;
+  });
+  roadmap.querySelectorAll(".roadmap-flip").forEach((button) => {
+    const faces = button.closest(".roadmap-card").querySelectorAll("[data-face]");
+    button.addEventListener("click", () => {
+      faces.forEach((face) => { face.inert = !face.inert; });
+      button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+    });
+  });
+
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let active = 0;
+  let timelineAnimation;
+
+  roadmap.querySelectorAll("[data-roadmap-step]").forEach((arrow) => {
+    arrow.addEventListener("click", () => {
+      if (timelineAnimation?.playState === "running") return;
+
+      const step = Number(arrow.dataset.roadmapStep);
+      const next = (active + step + cards.length) % cards.length;
+      const outgoing = milestones[active];
+      const incoming = milestones[next];
+      outgoing.inert = true;
+      incoming.inert = false;
+      cards[active].inert = true;
+      cards[active].classList.remove("is-active");
+      cards[next].inert = false;
+      cards[next].classList.add("is-active");
+      active = next;
+
+      if (reduceMotion.matches) return;
+
+      const styles = getComputedStyle(roadmap);
+      const durationToken = styles.getPropertyValue("--anim-duration").trim();
+      const duration = parseFloat(durationToken) * (durationToken.endsWith("ms") ? 1 : 1000);
+      const timing = { duration, easing: styles.getPropertyValue("--anim-ease").trim() };
+      outgoing.animate([
+        { transform: "translateX(0)", visibility: "visible" },
+        { transform: `translateX(${-step * 100}%)`, visibility: "visible" },
+      ], timing);
+      timelineAnimation = incoming.animate([
+        { transform: `translateX(${step * 100}%)` },
+        { transform: "translateX(0)" },
+      ], timing);
+    });
   });
 });
