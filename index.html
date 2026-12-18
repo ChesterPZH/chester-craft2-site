@@ -71,15 +71,19 @@
 
           <div class="content-prose" style="--content-text-align: center; --content-text-size: 100%;">
             <p class="content-text">
-              Chester's research seeks to develop <strong>situated interactive systems</strong> within <strong>spatial computing (AR/MR)</strong> ecosystems 
-              that integrate computational capabilities as extensions of human perception, physical agency, and intelligence, transcending native human 
-              situatedness in spacetime.  This vision has been pursued through three interwoven research themes:
+              Chester's research seeks to develop <strong>interactive systems</strong> within <strong>head-worn computing ecosystems</strong> (AI glasses and AR/MR headsets)
+              that integrate computational capabilities as augmentations of human users. These augmentations broadly enhance interaction in two ways.
+              They (1) afford users beyond-native capabilities for perception and action and (2) selectively carry out constituent processes of interaction
+              on users’ behalf. Both enable beyond-native interactions within native human situations.
+              <br><br>
+              These interactive systems are conceptualized through three interwoven dimensions — <strong>Headset-equipped Human Users</strong>, <strong>Autonomous or Controlled Robots</strong>,
+              and <strong>Temporality</strong> — which collectively shape research questions.
             </p>
           </div>
 
           <br><br>
 
-          <div class="content-prose" style="--content-text-align: center; --content-text-size: 88%;">
+          <!-- <div class="content-prose" style="--content-text-align: center; --content-text-size: 88%;">
             <p class="content-text">
               <strong>Spatial Interfaces</strong> serve as the primary medium for exercising extended capabilities and augmenting human intelligence. 
               They align interaction modalities with human faculties while capturing contextual information.
@@ -96,6 +100,98 @@
               instantaneous present. <strong>Time</strong> also serves as a dimension for depicting and computationally representing situations, and 
               as a parameter for system reasoning and action.
             </p>
+          </div> -->
+
+          <!-- Research Theme: Each button is followed by its card content. Human and Headset share one button. -->
+          <div class="theme-diagram content-text" role="group" aria-label="Research elements and their relationships">
+            <button type="button" class="theme-node theme-node--human" aria-label="Human and Headset" aria-expanded="false">
+              <span>Human</span><span>Headset</span>
+            </button>
+            <template>
+              <strong>Headset-equipped Human Users</strong>
+              <br>
+              • Spatial interfaces are the primary medium through which computing augments users, both by extending their capabilities and by taking on constituent processes within interaction loops.
+              <br>
+              • They align interaction modalities with human faculties while capturing contextual information.
+            </template>
+
+            <button type="button" class="theme-node theme-node--robot" aria-expanded="false">Robot</button>
+            <template>
+              <strong>Autonomous or Controlled Robots</strong><br>
+              • Robots are beginning to appear alongside people in everyday settings and to take on specific social roles.
+              <br>
+              • Robots are expected to become more common in the near future, both as independent autonomous agents and as controlled units associated with users.
+            </template>
+
+            <button type="button" class="theme-node theme-node--time" aria-expanded="false">Temporality</button>
+            <template>
+              <strong>Temporality</strong><br>
+              • Alongside space, time is a fundamental dimension of human existence. Though often implicit, it plays a significant role in governing human activities.
+              <br>
+              • Beyond its basic role as a parameter, time gives rise to secondary notions such as change over time (sequence and duration) and causality.
+            </template>
+
+            <!-- data-nodes identifies the two circles to highlight and keep clear. Each data-face describes one direction. -->
+            <div class="theme-link theme-link--top" data-nodes="human robot">
+              <span class="timeline-dot" aria-hidden="true"></span>
+              <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+              <button type="button" class="roadmap-detail" aria-expanded="false">Human <-> Robot</button>
+            </div>
+            <template>
+              <div data-face>
+                <strong>Human <ion-icon name="chevron-forward-outline" aria-label="to"></ion-icon> Robot</strong>
+                • People’s need to understand this new kind of agent has given rise to concepts such as explainable robotics and relational transparency.
+                <br>
+                • People determine which modalities they can use to communicate with robots, from natural language to other forms of communication.
+              </div>
+              <div data-face inert>
+                <strong>Robot <ion-icon name="chevron-forward-outline" aria-label="to"></ion-icon> Human</strong>
+                • From an exocentric perspective, robots can use their sensors to supplement or replace the information captured by a spatial interface.
+                <br>
+                • Robots can act on users’ behalf to make physical changes to their surroundings. Users may request these changes directly, or the system may infer their needs and dispatch a robot accordingly.
+              </div>
+            </template>
+
+            <div class="theme-link theme-link--left" data-nodes="human time">
+              <span class="timeline-dot" aria-hidden="true"></span>
+              <ion-icon name="chevron-down-outline" aria-hidden="true"></ion-icon>
+              <button type="button" class="roadmap-detail" aria-expanded="false">Human <-> Time</button>
+            </div>
+            <template>
+              <div data-face>
+                <strong>Human <ion-icon name="chevron-forward-outline" aria-label="to"></ion-icon> Time</strong>
+                • In everyday reasoning and decision-making, people routinely rely on information about the past and the future.
+                <br>
+                • To enable people to perceive and intervene across time with the full range of modalities available to them in the present.
+              </div>
+              <div data-face inert>
+                <strong>Time <ion-icon name="chevron-forward-outline" aria-label="to"></ion-icon> Human</strong>
+                • The definition of a situation expands to include the user’s condition as context. The system models that condition over time by recording past states and predicting future ones.
+              </div>
+            </template>
+
+            <div class="theme-link theme-link--right" data-nodes="time robot">
+              <span class="timeline-dot" aria-hidden="true"></span>
+              <ion-icon name="chevron-up-outline" aria-hidden="true"></ion-icon>
+              <button type="button" class="roadmap-detail" aria-expanded="false">Robot <-> Time</button>
+            </div>
+            <template>
+              <div data-face>
+                <strong>Time <ion-icon name="chevron-forward-outline" aria-label="to"></ion-icon> Robot</strong>
+                • The central system uses timing to coordinate a robot’s actions within a situated interaction, accounting for the time required for physical actuation.
+              </div>
+              <div data-face inert>
+                <strong>Robot <ion-icon name="chevron-forward-outline" aria-label="to"></ion-icon> Time</strong>
+                • To fulfill its role in the current interaction, a robot can proactively observe and record what happens and plan its actions over time.
+              </div>
+            </template>
+
+            <div class="hgraph-popup" id="theme-card" inert>
+              <button type="button" class="filter-fold-toggle theme-flip" aria-label="Reverse direction" aria-pressed="false">
+                <ion-icon name="repeat-outline" aria-hidden="true"></ion-icon>
+              </button>
+              <div class="hgraph-popup-text" aria-live="polite"></div>
+            </div>
           </div>
 
           <!-- <br>
@@ -123,9 +219,9 @@
               a robot, and objects of interest within a shared block of spacetime. The basic setting is independent to specific situations thus no interaction is happending between entities.
               <br><br>
               Each project represents and introduces a specific situation in which interactions emerge among these entities. The situated model shows how three dimensions
-              of the interaction—the spatial interface, the robot, and time—are interwoven and what role each plays.
+              of the interaction are interwoven and what role each plays.
               Taken together, the situated models trace and describe how the each situated system's composition changes within the framework.
-              THey can inspiring interaction designs from the system iterations, offering an alternative starting point (of e.g. addressing observed dilemmas).
+              They can inspiring interaction designs from the system iterations, offering an alternative starting point (of e.g. addressing specific dilemmas).
               Over time, this line of inquiry helps shape a new paradigm for a computing ecosystem.
               <br><br>
               Explore the roadmap below to see how each project contributes to this vision.

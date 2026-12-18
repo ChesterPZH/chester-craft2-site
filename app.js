@@ -596,6 +596,185 @@ function initHGraphPopups() {
   });
 }
 
+// Research Theme 和 Roadmap 共用双面卡片。每次翻面时读取当前内容。
+function initCardFlip(button, card) {
+  button.addEventListener("click", () => {
+    card.querySelectorAll("[data-face]").forEach((face) => { face.inert = !face.inert; });
+    button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+  });
+}
+
+class ThemeDiagram {
+  constructor(diagram) {
+    this.diagram = diagram;
+    this.nodes = [...diagram.querySelectorAll(".theme-node")];
+    this.links = [...diagram.querySelectorAll(".theme-link")];
+    this.card = diagram.querySelector(".hgraph-popup");
+    this.text = this.card.querySelector(".hgraph-popup-text");
+    this.flip = this.card.querySelector(".theme-flip");
+    this.active = null;
+    initCardFlip(this.flip, this.card);
+    this.flip.addEventListener("click", () => this.placeCard());
+
+    // 图片、字体和容器尺寸变化也会改变可用空间。
+    this.resize = new ResizeObserver(() => {
+      cancelAnimationFrame(this.frame);
+      this.frame = requestAnimationFrame(() => this.placeCard());
+    });
+
+    diagram.querySelectorAll(".theme-node, .theme-link .roadmap-detail").forEach((trigger) => {
+      trigger.setAttribute("aria-controls", this.card.id);
+      // 键盘移到其他入口时先收起卡片，避免焦点落到卡片背后。
+      trigger.addEventListener("focus", () => {
+        if (this.active && this.active !== trigger && trigger.matches(":focus-visible")) this.close();
+      });
+      trigger.addEventListener("click", () => {
+        if (this.active === trigger) this.close();
+        else this.open(trigger);
+      });
+    });
+
+    document.addEventListener("click", (event) => {
+      if (this.active && !this.active.contains(event.target) && !this.card.contains(event.target)) {
+        this.close();
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (this.active && event.key === "Escape") {
+        this.active.focus({ preventScroll: true });
+        this.close();
+      }
+    });
+  }
+
+  open(trigger) {
+    this.active?.setAttribute("aria-expanded", "false");
+    this.active = trigger;
+    this.link = trigger.closest(".theme-link");
+    this.focusNodes = this.link
+      ? this.link.dataset.nodes.trim().split(/\s+/).map(name => this.diagram.querySelector(`.theme-node--${name}`))
+      : [trigger];
+    this.nodes.forEach(node => node.classList.toggle("is-dim", !this.focusNodes.includes(node)));
+    this.links.forEach(link => link.classList.toggle("is-dim", link !== this.link));
+
+    const template = (this.link || trigger).nextElementSibling;
+    this.text.replaceChildren(template.content.cloneNode(true));
+    this.flip.hidden = !this.text.querySelector("[data-face]");
+    this.flip.setAttribute("aria-pressed", "false");
+    // 让键盘用户从当前关系按 Tab 就能到达反转按钮。
+    template.after(this.card);
+    trigger.setAttribute("aria-expanded", "true");
+    this.card.inert = false;
+    this.card.classList.add("is-open");
+    this.placeCard();
+    this.resize.disconnect();
+    [this.diagram, this.card, trigger, ...this.focusNodes].forEach(el => this.resize.observe(el));
+  }
+
+  // 只避开实际画出的线段，折线内侧的空白仍然可以放卡片。
+  protectedAreas() {
+    const areas = this.focusNodes.map(node => node.getBoundingClientRect());
+    if (!this.link) return areas;
+    areas.push(this.active.getBoundingClientRect(), this.link.querySelector("ion-icon").getBoundingClientRect());
+    const { left, right, top, bottom } = this.link.getBoundingClientRect();
+    const line = getComputedStyle(this.link, "::before");
+    if (parseFloat(line.borderTopWidth)) areas.push({ left, right, top, bottom: top });
+    if (parseFloat(line.borderBottomWidth)) areas.push({ left, right, top: bottom, bottom });
+    if (parseFloat(line.borderLeftWidth)) areas.push({ left, right: left, top, bottom });
+    if (parseFloat(line.borderRightWidth)) areas.push({ left: right, right, top, bottom });
+    return areas;
+  }
+
+  placeCard() {
+    if (!this.active) return;
+    const box = this.diagram.getBoundingClientRect();
+    if (!box.width) return;
+    const style = getComputedStyle(this.diagram);
+    const gap = parseFloat(style.getPropertyValue("--theme-card-gap"));
+    const minWidth = parseFloat(style.getPropertyValue("--theme-card-min-width"));
+    const areas = this.protectedAreas().map(r => ({
+      left: r.left - gap, right: r.right + gap, top: r.top - gap, bottom: r.bottom + gap,
+    }));
+
+    // 从图心出发，关系卡片略偏向第三个圆，单元素卡片略远离当前圆。
+    const other = this.link ? this.nodes.find(node => !this.focusNodes.includes(node)) : this.active;
+    const anchor = other.getBoundingClientRect();
+    const cx = box.left + box.width / 2;
+    const cy = box.top + box.height / 2;
+    this.card.style.width = "";
+    const normal = this.card.getBoundingClientRect();
+    // 卡片加宽后，关系卡片多用一些斜对角空间；单元素卡片向中间收，留出两侧入口。
+    const extra = Math.max(0, normal.width - parseFloat(style.getPropertyValue("--theme-card-base")));
+    const bias = (this.link ? 0.18 : -0.18) + extra / box.width;
+    const targetX = cx + bias * (anchor.left + anchor.width / 2 - cx);
+    const targetY = cy + bias * (anchor.top + anchor.height / 2 - cy);
+
+    // 先试常规宽度，再考虑两侧能容纳正文和反转按钮的空位。
+    const widths = new Set([normal.width]);
+    for (const area of areas) {
+      for (const free of [area.left - box.left, box.right - area.right]) {
+        if (free >= minWidth && free < normal.width) widths.add(Math.floor(free));
+      }
+    }
+
+    let best;
+    for (const width of widths) {
+      this.card.style.width = `${width}px`;
+      const height = this.card.getBoundingClientRect().height;
+      const x0 = Math.max(box.left, Math.min(targetX - width / 2, box.right - width));
+      const y0 = Math.max(box.top, Math.min(targetY - height / 2, box.bottom - height));
+      // 最近的可用位置要么在目标点，要么紧贴某个保护区的边界。
+      const xs = [x0, ...areas.flatMap(r => [r.left - width, r.right])];
+      const ys = [y0, ...areas.flatMap(r => [r.top - height, r.bottom])];
+      for (const x of xs) {
+        if (x < box.left || x + width > box.right) continue;
+        for (const y of ys) {
+          if (areas.some(r => x < r.right && x + width > r.left && y < r.bottom && y + height > r.top)) continue;
+          const above = Math.max(0, box.top - y);
+          const below = Math.max(0, y + height - box.bottom);
+          // 优先靠近图心，尽量少占用图外空间、少压缩正文宽度。
+          const score = Math.hypot(x + width / 2 - targetX, y - y0)
+            + (above + below) / 2 + (normal.width - width + height - normal.height) / 5;
+          if (!best || score < best.score) best = { x, y, width, height, above, below, score };
+        }
+      }
+    }
+
+    // 图内放不下时，为超出的部分留白，不盖住前后正文。
+    this.card.style.width = `${best.width}px`;
+    this.card.style.left = `${best.x - box.left}px`;
+    this.card.style.top = `${best.y - box.top}px`;
+    for (const link of this.links) {
+      const label = link.querySelector(".roadmap-detail");
+      const r = label.getBoundingClientRect();
+      label.classList.toggle("is-covered", link !== this.link && r.right > best.x && r.left < best.x + best.width
+        && r.bottom > best.y && r.top < best.y + best.height);
+    }
+    this.diagram.style.setProperty("--theme-above", `${best.above + gap}px`);
+    this.diagram.style.setProperty("--theme-below", `${best.below}px`);
+  }
+
+  close() {
+    this.resize.disconnect();
+    cancelAnimationFrame(this.frame);
+    this.diagram.querySelectorAll(".is-dim, .is-covered").forEach(el => el.classList.remove("is-dim", "is-covered"));
+    this.card.classList.remove("is-open");
+    this.card.inert = true;
+    this.active.setAttribute("aria-expanded", "false");
+    this.active = null;
+
+    // 淡出结束后再收回留白，避免长卡片在消失时扫过正文。
+    const releaseSpace = () => {
+      if (this.active) return;
+      this.diagram.style.removeProperty("--theme-above");
+      this.diagram.style.removeProperty("--theme-below");
+    };
+    const fade = this.card.getAnimations().find(anim => anim.transitionProperty === "opacity");
+    if (fade) fade.finished.then(releaseSpace, releaseSpace);
+    else releaseSpace();
+  }
+}
+
 // Homepage hero: loop the pub animated webps one by one.
 // Each slide plays once in full (length read from the webp's frame durations), then the next one starts.
 function webpDurationMs(buf) {
@@ -748,6 +927,7 @@ onReady(() => {
   initHGraphLanes();
   initHGraphFilter();
   initHGraphPopups();
+  document.querySelectorAll(".theme-diagram").forEach((diagram) => new ThemeDiagram(diagram));
   initDualFilters();
   initTimelinePopupCards();
   layoutGalleryMasonry();
@@ -787,11 +967,7 @@ onReady(() => {
     return milestone;
   });
   roadmap.querySelectorAll(".roadmap-flip").forEach((button) => {
-    const faces = button.closest(".roadmap-card").querySelectorAll("[data-face]");
-    button.addEventListener("click", () => {
-      faces.forEach((face) => { face.inert = !face.inert; });
-      button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
-    });
+    initCardFlip(button, button.closest(".roadmap-card"));
   });
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");

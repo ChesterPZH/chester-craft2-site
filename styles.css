@@ -429,15 +429,18 @@ a{ color: inherit; text-decoration: none; }
   - 通过 .timeline-popups 支持 hover 弹出卡片
    ======================================================================= */
 
-/* Timeline — dot 永远整行居中（50%），竖线自动上下延伸，支持 subtree */
-.timeline{
-  padding: 0;
-
-  /* 你可以按需调这些参数 */
+/* Timeline 和 Research Theme 共用点线参数 */
+.timeline,
+.theme-diagram{
   --timeline-dot-size: 12px;
   --timeline-line-width: 2px;
   --timeline-line-gap: 10px;
   --timeline-line-color: #cccccc;
+}
+
+/* Timeline — dot 永远整行居中（50%），竖线自动上下延伸，支持 subtree */
+.timeline{
+  padding: 0;
 
   /* 左侧轨道（竖线所在列）的宽度：建议比 dot 大一点更稳 */
   --timeline-track-width: 12px;
@@ -565,7 +568,8 @@ a{ color: inherit; text-decoration: none; }
 }
 
 /* 能触发 pop-up 的节点：仅当前 item 直属卡片带 target 才实心 */
-.timeline-item:has(> .timeline-row .timeline-card[data-popup-target]) .timeline-dot{
+.timeline-item:has(> .timeline-row .timeline-card[data-popup-target]) .timeline-dot,
+.theme-link .timeline-dot{
   background: #4d4d4d;
   border-color: #4d4d4d;
 }
@@ -604,7 +608,8 @@ a{ color: inherit; text-decoration: none; }
 /* 带 pop-up 的时间轴卡片增加轻微弹出效果 */
 .timeline-card[data-popup-target]{ cursor: pointer; }
 
-.timeline-card[data-popup-target]:hover{
+.timeline-card[data-popup-target]:hover,
+.theme-node:hover{
   transform: scale(1.02);
 }
 
@@ -2405,6 +2410,206 @@ a{ color: inherit; text-decoration: none; }
   border: 0;
 }
 
+/* Research Theme — 三个圆和三条可独立淡出的连线 */
+.theme-diagram{
+  --theme-radius: 80px;
+  --theme-inset: 24%; /* 两侧圆心距图边缘 */
+  --theme-gap: 144px; /* 两排圆之间的净距 */
+  --theme-card-base: 340px;
+  --theme-card-width: clamp(var(--theme-card-base), 48%, 480px);
+  --theme-card-padding: clamp(12px, 5vw - 32px, 20px);
+  --theme-card-min-width: 188px; /* 侧边空位比这更窄时优先换方向（px） */
+  --theme-card-gap: 12px; /* 卡片与高亮内容的最小间距（px） */
+  --theme-clear: calc(var(--theme-radius) + var(--timeline-line-gap));
+  position: relative;
+  margin: max(40px, var(--theme-above, 0px)) auto var(--theme-below, 0px);
+  height: calc(4 * var(--theme-radius) + var(--theme-gap));
+  text-align: center;
+}
+
+/* model-base.png 的平面、文字、时间轴及实体轮廓色 */
+.theme-node{
+  --node-color: #98a2b3;
+  position: absolute;
+  top: var(--theme-radius);
+  left: 50%;
+  translate: -50% -50%;
+  width: calc(2 * var(--theme-radius));
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid var(--node-color);
+  border-radius: 50%;
+  background: #f5f6f7;
+  color: #30343b;
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+  transition: transform var(--anim-duration) var(--anim-ease), opacity var(--anim-duration) var(--anim-ease);
+}
+.theme-node--human{
+  --node-color: #6885a7;
+  left: var(--theme-inset);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+}
+.theme-node--human::after{
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  translate: -50%;
+  width: 2px;
+  background: var(--node-color);
+}
+.theme-node--robot{ --node-color: #789786; left: calc(100% - var(--theme-inset)); }
+.theme-node--time{ top: calc(100% - var(--theme-radius)); }
+
+/* 上边为水平线，左右各一条折线。点线与箭头不响应鼠标。 */
+.theme-link{
+  --point-x: 50%;
+  --point-y: 50%;
+  --label-gap: calc(var(--timeline-dot-size) / 2 + var(--timeline-line-gap));
+  position: absolute;
+  pointer-events: none;
+  transition: opacity var(--anim-duration) var(--anim-ease);
+}
+.theme-link--top{
+  inset: var(--theme-radius) calc(var(--theme-inset) + var(--theme-clear)) auto;
+  height: 0;
+}
+.theme-link--left, .theme-link--right{
+  top: calc(var(--theme-radius) + var(--theme-clear));
+  bottom: var(--theme-radius);
+  width: calc(50% - var(--theme-inset) - var(--theme-clear));
+}
+.theme-link--left{ left: var(--theme-inset); --point-x: 0%; }
+.theme-link--right{ right: var(--theme-inset); --point-x: 100%; }
+.theme-link::before{
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: calc(var(--timeline-line-width) / -2);
+  border: 0 solid var(--timeline-line-color);
+}
+.theme-link--top::before{ border-top-width: var(--timeline-line-width); }
+.theme-link--left::before{ border-width: 0 0 var(--timeline-line-width) var(--timeline-line-width); }
+.theme-link--right::before{ border-width: 0 var(--timeline-line-width) var(--timeline-line-width) 0; }
+
+.theme-link .timeline-dot{
+  left: var(--point-x);
+  top: var(--point-y);
+  box-shadow: 0 0 0 var(--timeline-line-gap) #fff;
+}
+.theme-link .roadmap-detail{
+  position: absolute;
+  top: var(--point-y);
+  left: var(--point-x);
+  width: max-content;
+  pointer-events: auto;
+}
+.theme-link--top .roadmap-detail{ translate: -50% calc(-100% - var(--label-gap)); }
+.theme-link--left .roadmap-detail{ translate: calc(-100% - var(--label-gap)) -50%; }
+.theme-link--right .roadmap-detail{ translate: var(--label-gap) -50%; }
+
+.theme-link > ion-icon{
+  position: absolute;
+  z-index: 3;
+  top: var(--point-y);
+  left: var(--point-x);
+  translate: -50% -50%;
+  color: #4d4d4d;
+  font-size: 24px;
+  opacity: 0;
+  transition: opacity var(--anim-duration) var(--anim-ease), transform var(--anim-duration) var(--anim-ease);
+}
+.theme-link:has([aria-expanded="true"]) .timeline-dot{ background: #fff; border-color: #fff; }
+.theme-link:has([aria-expanded="true"]) > ion-icon{ opacity: 1; }
+.theme-diagram:has(.theme-flip[aria-pressed="true"]) .theme-link > ion-icon{ transform: rotate(180deg); }
+
+/* 高亮与卡片避让使用同一组元素 */
+.theme-diagram .is-dim{ opacity: 0.25; }
+.theme-diagram .is-covered{ visibility: hidden; }
+
+/* ThemeDiagram 根据高亮内容和实际卡片尺寸安排位置 */
+.theme-diagram .hgraph-popup{
+  width: min(var(--theme-card-width), 100%);
+  padding: var(--theme-card-padding);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  transition-property: opacity, visibility, display;
+  transition-behavior: allow-discrete;
+}
+.theme-diagram .hgraph-popup:not(.is-open){ display: none; }
+.theme-diagram .hgraph-popup-text :is(img, video){ max-width: 100%; height: auto; }
+@starting-style{
+  .theme-diagram .hgraph-popup.is-open{ opacity: 0; }
+}
+.theme-diagram [data-face] > strong{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin: 0 44px 8px 0;
+}
+.theme-diagram [data-face] > strong ion-icon{ flex: none; }
+.theme-flip{
+  position: absolute;
+  top: var(--theme-card-padding);
+  right: var(--theme-card-padding);
+  z-index: 1;
+}
+.theme-flip[hidden]{ display: none; }
+
+@media (max-width: 900px){
+  .theme-diagram{ --theme-gap: 176px; }
+}
+/* 窄屏：Human、Temporality 分居左侧上下，Robot 在右侧居中。 */
+@media (max-width: 720px){
+  .theme-diagram{
+    --theme-radius: clamp(64px, 18vw, 80px);
+    --theme-inset: max(var(--theme-radius) + 16px, 24%);
+    --theme-right: max(var(--theme-radius), 19%);
+    --theme-gap: 244px;
+    font-size: clamp(13px, 3.6vw, 15px);
+  }
+  .theme-node--time{ left: var(--theme-inset); }
+  .theme-node--robot{ top: 50%; left: calc(100% - var(--theme-right)); }
+
+  /* 左侧点在竖线中点，另外两个点随折线的水平段一起伸缩。 */
+  .theme-link--left{ bottom: calc(var(--theme-radius) + var(--theme-clear)); width: 0; }
+  .theme-link--left::before{ border-bottom-width: 0; }
+  .theme-link--left .roadmap-detail{
+    max-width: calc(var(--theme-radius) - 2px);
+    text-align: right;
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+  .theme-link--top, .theme-link--right{
+    --point-x: 50%;
+    left: calc(var(--theme-inset) + var(--theme-clear));
+    right: var(--theme-right);
+    width: auto;
+    height: auto;
+  }
+  .theme-link--top{ --point-y: 0%; bottom: calc(50% + var(--theme-clear)); }
+  .theme-link--top::before{ border-right-width: var(--timeline-line-width); }
+  .theme-link--right{ --point-y: 100%; top: calc(50% + var(--theme-clear)); }
+  .theme-link--right .roadmap-detail{ translate: -50% var(--label-gap); }
+  .theme-link--right > ion-icon{ rotate: 90deg; }
+
+}
+@media (max-width: 380px){
+  .theme-diagram{
+    --theme-radius: clamp(56px, 30vw - 40px, 68px);
+    --theme-card-min-width: 164px;
+    --theme-card-padding: 8px;
+    font-size: clamp(12px, 3.6vw, 14px);
+  }
+  .theme-link--top, .theme-link--right{ --point-x: 60%; }
+  .theme-diagram .hgraph-popup-text{ font-size: 14px; line-height: 1.5; }
+  .theme-diagram [data-face] > strong{ gap: 2px; margin-right: 38px; }
+}
+
 /* Research Roadmap */
 .roadmap{
   --roadmap-arrow-width: 45px;
@@ -2564,21 +2769,29 @@ a{ color: inherit; text-decoration: none; }
   }
 }
 
-.roadmap-card :is(.content-img-wrap, .content-text):has(> [data-face]){
+.roadmap-card :is(.content-img-wrap, .content-text):has(> [data-face]),
+.theme-diagram .hgraph-popup-text:has(> [data-face]){
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
 
-.roadmap-card [data-face]{
+:is(.roadmap-card, .theme-diagram) [data-face]{
   grid-area: 1 / 1;
   opacity: 1;
   transition: opacity var(--anim-duration) var(--anim-ease) var(--anim-duration);
 }
 
-.roadmap-card [data-face][inert]{
+:is(.roadmap-card, .theme-diagram) [data-face][inert]{
   opacity: 0;
   transition-delay: 0s;
+}
+
+/* 反面仍可淡出，但只由当前一面决定弹卡高度。 */
+.theme-diagram [data-face][inert]{
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 
 .roadmap-flip{
@@ -2590,7 +2803,8 @@ a{ color: inherit; text-decoration: none; }
 @media (prefers-reduced-motion: reduce){
   .roadmap-card,
   .roadmap-card.is-active,
-  .roadmap-card [data-face]{
+  :is(.roadmap-card, .theme-diagram) [data-face],
+  .theme-diagram :is(.theme-node, .theme-link, .timeline-dot, .hgraph-popup, ion-icon){
     transition: none;
   }
 }
